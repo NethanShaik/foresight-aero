@@ -1,3 +1,4 @@
 /foresightaero-venv
 .idea
 /data
+.env
