@@ -1,6 +1,9 @@
 from dotenv import load_dotenv
 from pathlib import Path
 import pandas as pd
+import psycopg
+import os
+from pandas.api.types import is_bool_dtype, is_numeric_dtype
 
 class ETL:
     def __init__(self):
@@ -31,7 +34,7 @@ class ETL:
 
         return datasets
 
-    def transform(self):
+    def transform(self, datasets):
         '''
             TRANSFORM:
                 In: DrivAerNet_ParametricData.csv, DrivAerNetPlusPlus_CarDesign_Areas.csv, DrivAerNetPlusPlus_Cd_8k_Updated.csv and splits.csv from extract
@@ -51,18 +54,86 @@ class ETL:
 
              Fail if: any of the above condition fails, row and column mismatch in count, target column is missing, no labels allocated to identify which split, duplicate design_id
             '''
-        pass
+        parametric = datasets['parametric']
+        areas = datasets['areas']
+        drag = datasets['drag']
+        splits = datasets['splits']
 
-    def load(self):
+        parametric = parametric.rename(columns={'Experiment':'design_id'})
+        areas = areas.rename(columns={'Car Design':'design_id'})
+        drag = drag.rename(columns={'ID':'design_id'})
+
+        first_merge = parametric.merge(areas, on='design_id', how='left', validate='one_to_one')
+        second_merge = first_merge.merge(drag, on='design_id', how='left', validate='one_to_one')
+        final_merge = second_merge.merge(splits, on='design_id', how='left', validate='one_to_one')
+        final_merge = final_merge.drop('Average Cd', axis=1)
+
+        body_type_id = final_merge['design_id'].str.split('_').str[0]
+        final_merge['body_type'] = ['Estateback' if x == 'E' else 'Fastback' if x == 'F' else 'Notchback' for x in body_type_id]
+
+        underbody_type_id = final_merge['design_id'].str.split('_').str[1]
+        final_merge['underbody_type'] = underbody_type_id
+
+        final_merge['wheels_type'] = final_merge['design_id'].str.extract(r"_(WWC|WWS|WW)_", expand=False)
+
+        final_merge['has_mirrors'] = final_merge['design_id'].str.contains("_WM")
+
+        required = ['design_id', "Drag_Value", "split", "body_type", "wheels_type", "has_mirrors", "underbody_type"]
+
+        columns_length = len(final_merge.columns)
+        row_length = len(final_merge)
+
+        if columns_length != 38 or row_length != 4165:
+            raise ValueError(f"Final Dataframe shape count is a mismatch to target, got {final_merge.shape}")
+        missing = [col for col in required if col not in final_merge.columns]
+        if missing:
+            raise ValueError(f"Missing Columns: {missing}")
+        if final_merge['design_id'].duplicated().any():
+            raise ValueError(f"Duplicate Value Present")
+        return final_merge
+
+    def load(self, data_transformed):
         '''
              LOAD:
                 IN: The final merge dataset
                 Do: create design table if it doesnt exist, update and insert the rows
-                Out: Dataset must be 4165 rows × 37 columns
+                Out: Dataset must be 4165 rows × 38 columns
                 Safe to re-run as the update and insert values updates existing rows instead od duplications
 
             '''
-        pass
+        column_data_type = {}
+        for col in data_transformed.columns:
+            column_data_type[col] = data_transformed[col].dtypes
+        for col, data_type in column_data_type.items():
+            if is_bool_dtype(data_type):
+                column_data_type[col] = "BOOLEAN"
+            elif is_numeric_dtype(data_type):
+                column_data_type[col] = "DOUBLE PRECISION"
+            else:
+                column_data_type[col] = "VARCHAR"
+
+        with psycopg.connect(
+                host="localhost",
+                port=5433,
+                dbname=os.getenv("POSTGRES_DB"),
+                user=os.getenv("POSTGRES_USER"),
+                password=os.getenv("POSTGRES_PASSWORD"),
+        ) as conn:
+            with conn.cursor() as curr:
+                columns_sql = ", ".join(f'"{col}" {dtype}  PRIMARY KEY' if col == 'design_id' else f'"{col}" {dtype}' for col, dtype in column_data_type.items())
+                curr.execute(f'Create table if not exists designs({columns_sql})')
+                df = data_transformed.astype(object).where(data_transformed.notna(), None)
+                cols = ", ".join(f'"{c}"' for c in df.columns)
+                placeholders = ", ".join(["%s"] * len(df.columns))
+                set_part = ", ".join(f'"{c}" = EXCLUDED."{c}"' for c in df.columns if c != "design_id")
+                rows  = list(df.itertuples(index=False,name=None))
+                query = f'insert into designs ({cols}) values ({placeholders}) on conflict (design_id) do update set {set_part}'
+
+                print(query)
+                curr.executemany(query,rows)
+                print(f"Inserted {len(rows)} rows")
+
+
 
 
 if __name__ == "__main__":
@@ -70,3 +141,8 @@ if __name__ == "__main__":
     data = etl.extract()
     for name, df in data.items():
         print(name, df.shape)
+    data_transform = etl.transform(data)
+    print(data_transform.shape)
+
+    load_data = etl.load(data_transform)
+    print(load_data)
