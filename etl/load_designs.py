@@ -90,6 +90,10 @@ class ETL:
             raise ValueError(f"Missing Columns: {missing}")
         if final_merge['design_id'].duplicated().any():
             raise ValueError(f"Duplicate Value Present")
+        if final_merge['Drag_Value'].isna().any():
+            raise ValueError(f"Drag Value missing for some rows")
+        if final_merge['split'].isna().any():
+            raise ValueError(f"split values missing")
         return final_merge
 
     def load(self, data_transformed):
