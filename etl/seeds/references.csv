@@ -1,0 +1,17 @@
+make,model,year,cd,frontal_area,source
+Porsche,Taycan,2025,0.22,2.33,https://newsroom.porsche.com/dam/jcr:e4e9b06c-6732-4742-a84f-d4a64beff900/pag-taycan-td-en.pdf
+Porsche,Taycan Turbo S,2025,0.22,2.33,https://newsroom.porsche.com/dam/jcr:36531be5-a8a3-46ec-b146-27272996361d/pag-taycan-turbo-s-td-en.pdf
+Porsche,Taycan 4 Cross Turismo,2025,0.25,2.35,https://newsroom.porsche.com/dam/jcr:8ee6f537-4ff9-435f-b3b4-7142d8972324/pag-taycan-4-cross-turismo-td-en.pdf
+Porsche,Taycan Turbo S Sport Turismo,2025,0.25,2.33,https://newsroom.porsche.com/dam/jcr:6eb4031a-f12d-4cdc-8893-377550718f5c/pag-taycan-turbo-s-sport-turismo-td-en.pdf.PDF
+Porsche,911 Carrera,2024,0.30,2.07,https://newsroom.porsche.com/dam/jcr:7f3751ae-477c-48a5-b087-31f4fde1c124/pag-911-carrera-en.pdf
+Porsche,911 Turbo S,2026,0.31,2.10,https://newsroom.porsche.com/dam/jcr:be13fd23-11cf-4783-b509-a702aed10df3/pag-911-turbo-s-en.pdf
+Porsche,Panamera,2025,0.28,2.40,https://newsroom.porsche.com/dam/jcr:f70ca2d1-f5a5-4d16-a497-82d83f717aae/pag-panamera-td-en.pdf
+Audi,e-tron GT quattro,2023,0.24,2.35,https://uploads.audi-mediacenter.com/system/production/car_motorizations/1236/file_en/6d6ceb7f7cd108885f3c22d6922b5cad38407103/eTD_Audi_e-tron_GT_quattro_350kW_231016.pdf
+Honda,NSX,1991,0.32,1.78,https://motoiq.com/project-nsx-part-8-2002-facelift-and-widebody/2/
+Honda,NSX-R,2002,0.34,1.78,https://motoiq.com/project-nsx-part-8-2002-facelift-and-widebody/2/
+Toyota,Prius,2016,0.24,,https://global.toyota/en/newsroom/toyota/22676198.html
+Toyota,Prius,2023,0.27,,https://pressroom.toyota.com/?generate_pdf=81436
+Nissan,GT-R (R35),2024,0.26,,https://usa.nissannews.com/releases/2024-nissan-gt-r-press-kit
+Nissan,Skyline GT-R (R32),1989,0.40,,https://tech-racingcars.wikidot.com/aerodynamics
+Nissan,Skyline GT-R (R34),1999,0.34,,https://tech-racingcars.wikidot.com/aerodynamics
+Mazda,RX-7 (FD),1993,0.29,1.79,https://tech-racingcars.wikidot.com/aerodynamics
