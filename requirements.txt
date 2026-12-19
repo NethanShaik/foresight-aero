@@ -5,3 +5,4 @@ jupyter==1.1.1
 scikit-learn==1.10.0
 psycopg[binary]
 python-dotenv
+ruff==0.17.8
