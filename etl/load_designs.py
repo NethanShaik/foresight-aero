@@ -4,8 +4,13 @@ import pandas as pd
 import psycopg
 import os
 from pandas.api.types import is_bool_dtype, is_numeric_dtype
+import logging
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+logger = logging.getLogger(__name__)
 
 class ETL:
+
     def __init__(self):
         self.root = Path(__file__).resolve().parent.parent
         self.raw_dir = self.root / "data" / "raw"
@@ -32,6 +37,7 @@ class ETL:
                 raise FileNotFoundError(f"Missing File: {path}")
             datasets[name] = pd.read_csv(path)
 
+        logger.info(f"Extracted {len(datasets)} files.")
         return datasets
 
     def transform(self, datasets):
@@ -89,20 +95,22 @@ class ETL:
         if missing:
             raise ValueError(f"Missing Columns: {missing}")
         if final_merge['design_id'].duplicated().any():
-            raise ValueError(f"Duplicate Value Present")
+            raise ValueError("Duplicate Value Present")
         if final_merge['Drag_Value'].isna().any():
-            raise ValueError(f"Drag Value missing for some rows")
+            raise ValueError("Drag Value missing for some rows")
         if final_merge['split'].isna().any():
-            raise ValueError(f"split values missing")
+            raise ValueError("split values missing")
+
+        logger.info(f"Transformed: {final_merge.shape}.")
         return final_merge
 
     def load(self, data_transformed):
         '''
              LOAD:
                 IN: The final merge dataset
-                Do: create design table if it doesnt exist, update and insert the rows
+                Do: create design table if it doesn't exist, update and insert the rows
                 Out: Dataset must be 4165 rows × 38 columns
-                Safe to re-run as the update and insert values updates existing rows instead od duplications
+                Safe to re-run as the update and insert values updates existing rows instead of duplications
 
             '''
         column_data_type = {}
@@ -133,20 +141,11 @@ class ETL:
                 rows  = list(df.itertuples(index=False,name=None))
                 query = f'insert into designs ({cols}) values ({placeholders}) on conflict (design_id) do update set {set_part}'
 
-                print(query)
                 curr.executemany(query,rows)
-                print(f"Inserted {len(rows)} rows")
-
-
-
+                logger.info(f"Inserted {len(rows)} rows")
 
 if __name__ == "__main__":
     etl = ETL()
     data = etl.extract()
-    for name, df in data.items():
-        print(name, df.shape)
     data_transform = etl.transform(data)
-    print(data_transform.shape)
-
-    load_data = etl.load(data_transform)
-    print(load_data)
+    etl.load(data_transform)
