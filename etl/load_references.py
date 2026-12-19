@@ -4,7 +4,7 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 import pandas as pd
-from pandas.api.types import is_numeric_dtype
+from pandas.api.types import is_integer_dtype, is_numeric_dtype
 import psycopg
 
 
