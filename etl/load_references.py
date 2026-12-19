@@ -1,10 +1,12 @@
+import logging
 import os
 from pathlib import Path
-import pandas as pd
+
 from dotenv import load_dotenv
+import pandas as pd
+from pandas.api.types import is_bool_dtype, is_numeric_dtype
 import psycopg
-from pandas.api.types import is_integer_dtype, is_numeric_dtype
-import logging
+
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 logger = logging.getLogger(__name__)
@@ -83,8 +85,7 @@ class ETL_references:
             user=os.getenv("POSTGRES_USER"),
             password=os.getenv("POSTGRES_PASSWORD"),
             port=5433
-        ) as conn:
-            with conn.cursor() as curr:
+        ) as conn, conn.cursor() as curr:
                 columns_sql = ", ".join(f'"{col}" {dtype}' for col, dtype in column_data_types.items())
                 curr.execute(f'create table if not exists references_cars({columns_sql}, PRIMARY KEY (make, model, year))')
                 df = data_transformed.astype(object).where(data_transformed.notna(), None)

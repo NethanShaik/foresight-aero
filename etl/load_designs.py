@@ -1,10 +1,11 @@
-from dotenv import load_dotenv
-from pathlib import Path
-import pandas as pd
-import psycopg
-import os
-from pandas.api.types import is_bool_dtype, is_numeric_dtype
 import logging
+import os
+from pathlib import Path
+
+from dotenv import load_dotenv
+import pandas as pd
+from pandas.api.types import is_bool_dtype, is_numeric_dtype
+import psycopg
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 logger = logging.getLogger(__name__)
@@ -130,19 +131,18 @@ class ETL:
                 dbname=os.getenv("POSTGRES_DB"),
                 user=os.getenv("POSTGRES_USER"),
                 password=os.getenv("POSTGRES_PASSWORD"),
-        ) as conn:
-            with conn.cursor() as curr:
-                columns_sql = ", ".join(f'"{col}" {dtype}  PRIMARY KEY' if col == 'design_id' else f'"{col}" {dtype}' for col, dtype in column_data_type.items())
-                curr.execute(f'Create table if not exists designs({columns_sql})')
-                df = data_transformed.astype(object).where(data_transformed.notna(), None)
-                cols = ", ".join(f'"{c}"' for c in df.columns)
-                placeholders = ", ".join(["%s"] * len(df.columns))
-                set_part = ", ".join(f'"{c}" = EXCLUDED."{c}"' for c in df.columns if c != "design_id")
-                rows  = list(df.itertuples(index=False,name=None))
-                query = f'insert into designs ({cols}) values ({placeholders}) on conflict (design_id) do update set {set_part}'
+        ) as conn, conn.cursor() as curr:
+            columns_sql = ", ".join(f'"{col}" {dtype}  PRIMARY KEY' if col == 'design_id' else f'"{col}" {dtype}' for col, dtype in column_data_type.items())
+            curr.execute(f'Create table if not exists designs({columns_sql})')
+            df = data_transformed.astype(object).where(data_transformed.notna(), None)
+            cols = ", ".join(f'"{c}"' for c in df.columns)
+            placeholders = ", ".join(["%s"] * len(df.columns))
+            set_part = ", ".join(f'"{c}" = EXCLUDED."{c}"' for c in df.columns if c != "design_id")
+            rows  = list(df.itertuples(index=False,name=None))
+            query = f'insert into designs ({cols}) values ({placeholders}) on conflict (design_id) do update set {set_part}'
 
-                curr.executemany(query,rows)
-                logger.info(f"Inserted {len(rows)} rows")
+            curr.executemany(query,rows)
+            logger.info(f"Inserted {len(rows)} rows")
 
 if __name__ == "__main__":
     etl = ETL()
