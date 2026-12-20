@@ -2,11 +2,10 @@ import logging
 import os
 from pathlib import Path
 
-from dotenv import load_dotenv
 import pandas as pd
-from pandas.api.types import is_integer_dtype, is_numeric_dtype
 import psycopg
-
+from dotenv import load_dotenv
+from pandas.api.types import is_integer_dtype, is_numeric_dtype
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 logger = logging.getLogger(__name__)
