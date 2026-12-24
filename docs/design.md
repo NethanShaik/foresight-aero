@@ -24,17 +24,18 @@
       Will be using free API from openrouter with very limited requests
 ## 3. Architecture
   - Django DRF: this will handle the REST api and the endpoints
-    - Tensorflow for the ML model
+  - React for the frontend
+    - Tensorflow for the ML model (128 -> 64 -> 32  + Dropout, saved with data that is one hot encoded -> scaled -> converted to tensor format)
       - Agent: our Python code that runs the tool-calling loop
         LLM: a free model through OpenRouter
     - PostresSQL for the database
-    - ETL to be decided
+    - ETL: Python ETL scripts (pandas + psycopg) load the DrivAerNet CSV and real car as references into PostGres, with validations and updates when overwritten
 
 ## 4. Data model
 
 ### designs
 - design_id (primary key)
-- the 26 shape parameters (one column each)
+- the 26 shape parameters (22 numeric parameters, body_type, underbody, wheels_type, has mirrors)
 - cd
 - frontal_area
 
@@ -52,10 +53,13 @@
 ___
 ## 5. API
 - One line per endpoint: method, path, what goes in, what comes out
-- - GET /api/v1/health → returns "ok"
-  - GET /api/v1/designs → ___ return the specified design
-  - POST /api/v1/predict → in: ___ out: ___ provides the values to the models and model gives the outpyt
-  - POST /api/v1/chat → in: ___ out: ___ provides the value to the llm model and gives output
+- - GET /api/v1/health/ -> returns "status": "ok"
+  - GET /api/v1/designs/ ->  "count": 4165 (results), 84 pages
+  - GET /api/v1/designs/{design_id}/ -> retrieves a specified design by the id, returns 200 with all the details, 404  "detail": "No Designs matches the given query."
+  - GET /api/v1/reference -> retrieves all 16 cars from reference.csv, returns 200
+  - GET /api/v1/parameters/ (planned)
+  - POST /api/v1/predict -> in: ___ out: ___ provides the values to the models and model gives the output
+  - POST /api/v1/chat-> in: ___ out: ___ provides the value to the llm model and gives output
   
 
 ## 6. Key flows
