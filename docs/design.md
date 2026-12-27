@@ -24,27 +24,27 @@
       Will be using free API from openrouter with very limited requests
 ## 3. Architecture
   - Django DRF: this will handle the REST api and the endpoints
-    - Tensorflow for the ML model
+  - React for the frontend
+    - Tensorflow for the ML model (128 -> 64 -> 32  + Dropout, saved with data that is one hot encoded -> scaled -> converted to tensor format)
       - Agent: our Python code that runs the tool-calling loop
         LLM: a free model through OpenRouter
     - PostresSQL for the database
-    - ETL to be decided
+    - ETL: Python ETL scripts (pandas + psycopg) load the DrivAerNet CSV and real car as references into PostGres, with validations and updates when overwritten
 
 ## 4. Data model
 
 ### designs
 - design_id (primary key)
-- the 26 shape parameters (one column each)
-- cd
-- frontal_area
+- 23 numeric design parameters
+- body_type, underbody_type, wheels_type, has_mirrors
+- Drag_Value (target), frontal area, CFD outputs (not used for training)
+- split (train / val / test)
 
 ### reference_cars
-- id (primary key, auto-numbered)
-- make
-- model
-- year
+- make, model, year (together = primary key)
 - cd
-- source_url
+- frontal_area
+- source
 
 ### conversations
 - id (primary key, auto-numbered)
@@ -52,33 +52,36 @@
 ___
 ## 5. API
 - One line per endpoint: method, path, what goes in, what comes out
-- - GET /api/v1/health → returns "ok"
-  - GET /api/v1/designs → ___ return the specified design
-  - POST /api/v1/predict → in: ___ out: ___ provides the values to the models and model gives the outpyt
-  - POST /api/v1/chat → in: ___ out: ___ provides the value to the llm model and gives output
+- - GET /api/v1/health/ -> returns "status": "ok"
+  - GET /api/v1/designs/ ->  "count": 4165 (results), 50 per page
+  - GET /api/v1/designs/{design_id}/ -> retrieves a specified design by the id, returns 200 with all the details, 404  "detail": "No Designs matches the given query."
+  - GET /api/v1/reference/ -> 16 real cars (make, model, year, cd, frontal_area, source)
+  - GET /api/v1/parameters/ -> (returns 23 sliders (name, label, min, max, default) + body types + wheel types
+  - POST /api/v1/predict/ -> 23 values + body_type + wheels_type; output = cd + 3 closest_cars; errors = 400 for missing / not a number / out of range / unknown type
+  - POST /api/v1/chat-> in: ___ out: ___ provides the value to the llm model and gives output
   
 
 ## 6. Key flows
 1. User moves a slider
 2. React waits ~300 ms after the user stops (debounce) so it doesn't send a request on every tiny move
-3. React sends POST /api/v1/predict with all slider values
-4. Django checks every value is within the allowed range (rejects bad values with a 400 error)
+3. React sends POST /api/v1/predict/ with all slider values
+4. Django checks every value is within the allowed range (rejects bad values with a 400 error or missing values, check if the values are not a number for body_type and wheels_type)
 5. The TensorFlow model predicts the drag coefficient (Cd)
-6. Django finds the closest real car by Cd
-7. Django returns the Cd and closest car as JSON
+6. Django finds the 3 closest cars and compares it to predicted value
+7. Django returns the Cd and 3 closest cars
 8. React updates the drag number and comparison
 
 ## 7. Decisions
 - PostgreSQL vs. MongoDB:
-  Will be using PostresSQL as it is good for handling relational databases and operations and also good as a vrctor db. MondoDB is good, but we will nto be using an unstructured data
+  Will be using PostresSQL as it is good for handling relational databases and operations.
   - Django only vs. adding Node:
     We will be using react as the frontend and django will handle the rest api endpoints (DRF) which will be handling the backend in python and handle the tensorflow models and the endpoint to the AI Agent
   - No LangChain:
 
 ## 8. Failure & security
 - What if the LLM API is down?
-    We will implement a retry logic, maybe 1-2 times to make the api try again or give time, but in case of 404 error, we will gracefully handle the error for maintenance
+    429 / 5xx (rate limit or server error). sliders and predict still work without the LLM. 
   - What if someone sends bad slider values?
-      We should have seet a fixed range as it will not allow the user to enter such values, if they do , we will gracefully give an error or alert
+      The sliders limit is present on the UI, but the backend checks every request anyway and returns a 400 error listing each bad field
   - Where do API keys live?
     - in the .env file
