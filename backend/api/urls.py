@@ -7,5 +7,6 @@ urlpatterns = [
     path('designs/', views.DesignListView.as_view()),
     path('designs/<str:design_id>', views.DesignDetailView.as_view()),
     path('reference/',views.ReferenceCarsView.as_view()),
-    path("parameters/", views.parameters)
+    path("parameters/", views.parameters),
+    path("predict/", views.predict),
 ]

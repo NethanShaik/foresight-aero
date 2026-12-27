@@ -6,7 +6,7 @@ from rest_framework import status
 from rest_framework.decorators import api_view
 from rest_framework.generics import ListAPIView, RetrieveAPIView
 from rest_framework.response import Response
-
+import tensorflow as tf
 from .models import Designs, ReferencesCars
 from .serializers import DesignsSerializer, ReferencesCarsSerializer
 
@@ -17,7 +17,9 @@ with open(models_dir / "feature_list.json", "r") as file:
 with open(models_dir/ "min_max_values.json", "r") as file:
     parameters_range = json.load(file)
 
+scaler = joblib.load(models_dir / "scaler.joblib")
 encoder = joblib.load(models_dir / "encoder.joblib")
+model = tf.keras.models.load_model(models_dir / "drag_model.keras")
 
 # Create your views here.
 @api_view(['GET'])
@@ -49,3 +51,6 @@ def parameters(request):
         sliders.append({"name":name, "label":name[2:].replace("_"," "), "min": limits['min'], "max":limits['max'], "default":default})
     return Response({"parameters":sliders, "body_types":encoder.categories_[0].tolist(), "wheel_type": encoder.categories_[1].tolist()})
 
+@api_view(['POST'])
+def predict(request):
+    return Response(request.data)
