@@ -1,12 +1,13 @@
 import json
 
 import joblib
+import tensorflow as tf
 from django.conf import settings
 from rest_framework import status
 from rest_framework.decorators import api_view
 from rest_framework.generics import ListAPIView, RetrieveAPIView
 from rest_framework.response import Response
-import tensorflow as tf
+
 from .models import Designs, ReferencesCars
 from .serializers import DesignsSerializer, ReferencesCarsSerializer
 
