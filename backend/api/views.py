@@ -4,6 +4,7 @@ import joblib
 import pandas as pd
 import tensorflow as tf
 from django.conf import settings
+from django.db import connection
 from rest_framework import status
 from rest_framework.decorators import api_view
 from rest_framework.generics import ListAPIView, RetrieveAPIView
@@ -55,11 +56,10 @@ def parameters(request):
         sliders.append({"name":name.lower(), "label":name[2:].replace("_"," "), "min": limits['min'], "max":limits['max'], "default":default})
     return Response({"parameters":sliders, "body_types":encoder.categories_[0].tolist(), "wheel_type": encoder.categories_[1].tolist()})
 
-@api_view(['POST'])
-def predict(request):
+def validate(data):
     errors = {}
     for name, limits in parameters_range.items():
-        value = request.data.get(name.lower())
+        value = data.get(name.lower())
         if value is None:
             errors[name.lower()] = "missing"
             continue
@@ -68,20 +68,32 @@ def predict(request):
                 errors[name.lower()] = "out of range"
         else:
             errors[name.lower()] = "must be a number"
-    if request.data.get("body_type") not in encoder.categories_[0]:
+    if data.get("body_type") not in encoder.categories_[0]:
         errors["body_type"] = "body type not supported"
-    if request.data.get("wheels_type") not in encoder.categories_[1]:
+    if data.get("wheels_type") not in encoder.categories_[1]:
         errors["wheels_type"] = "wheel type not supported"
+    return errors
+
+
+def build_features(data):
+    data = pd.DataFrame([data])
+    data = data.rename(columns=lookup)
+    categories = ['body_type', "wheels_type"]
+    encoded = pd.DataFrame(encoder.transform(data[categories]), columns=encoder.get_feature_names_out())
+    data_encoded = pd.concat([data.drop(columns=categories), encoded], axis=1)
+    data_encoded = data_encoded[feature_list]
+    data_scaled = scaler.transform(data_encoded)
+    return data_scaled
+
+@api_view(['POST'])
+def predict(request):
+
+    errors = validate(request.data)
     if errors:
         return Response({"errors":errors}, status=status.HTTP_400_BAD_REQUEST)
 
-    data =  pd.DataFrame([request.data])
-    data = data.rename(columns = lookup)
-    categories = ['body_type',"wheels_type"]
-    encoded = pd.DataFrame(encoder.transform(data[categories]), columns=encoder.get_feature_names_out())
-    data_encoded = pd.concat([data.drop(columns=categories), encoded], axis = 1)
-    data_encoded = data_encoded[feature_list]
-    data_scaled = scaler.transform(data_encoded)
+    data_scaled = build_features(request.data)
+
     data_tf = tf.convert_to_tensor(data_scaled, dtype='float32')
     result = model(data_tf, training=False)
     cd = float(result.numpy()[0][0])
@@ -91,3 +103,20 @@ def predict(request):
     closest_json = ReferencesCarsSerializer(closest, many=True).data
 
     return Response({"cd":cd, "closest_cars": closest_json}, status=status.HTTP_200_OK)
+
+@api_view(['POST'])
+def similar_designs(request):
+
+    errors = validate(request.data)
+    if errors:
+        return Response({"errors":errors}, status=status.HTTP_400_BAD_REQUEST)
+    body_type = request.data["body_type"]
+    wheels_type = request.data["wheels_type"]
+    data_scaled = build_features(request.data)
+    vector = str(data_scaled[0].tolist())
+
+    with connection.cursor() as cursor:
+        cursor.execute('select d1.design_id, d1."Drag_Value", d2.embedding <-> %s::vector as distance from designs d1 inner join design_vectors d2 on d1.design_id = d2.design_id where d1.body_type = %s and d1.wheels_type = %s order by distance limit 5',params=[vector, body_type, wheels_type])
+        rows = cursor.fetchall()
+
+        return Response({"similar":[{"design":design, "cd":cd_value, "distance": distance} for design, cd_value, distance in rows]}, status=status.HTTP_200_OK)
