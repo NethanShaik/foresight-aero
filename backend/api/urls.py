@@ -9,4 +9,5 @@ urlpatterns = [
     path('reference/',views.ReferenceCarsView.as_view()),
     path("parameters/", views.parameters),
     path("predict/", views.predict),
+    path('similar/', views.similar_designs),
 ]
