@@ -17,80 +17,52 @@ properties = {name.lower():{"type":"number", "minimum":limits["min"], "maximum":
 properties['body_type'] = {"type":"string", "enum":["Estateback", "Fastback", "Notchback"]}
 properties['wheels_type'] = {"type":"string", "enum":["WW","WWC","WWS"]}
 
-question = "What is the drag coefficient of a Fastback with WWC wheels and all shape parameters at 0?"
 
-response = requests.post(url="https://openrouter.ai/api/v1/chat/completions",
-                         headers={"Authorization": f"Bearer {os.getenv('OPENROUTER_API_KEY')}",
-                                  "Content-Type":"application/json"},
-                         data = json.dumps({
-                             "model":os.getenv("OPENROUTER_MODEL"),
-                             "messages":[
-                                 {
-                                     "role":"user",
-                                     "content":"What is  the drag coefficient of a Fastback with WWC wheels and all shape parameters at 0?"
-                                 }
-                             ],
-                             "reasoning":{"enabled":False},
-                             "tools":[
-                                 {
-                                     "type":"function",
-                                     "function":{
-                                     "name":"predict_drag",
-                                     "description":"Predict Drag Coefficient of the body type and wheel type mentioned in the request",
-                                     "parameters":{
-                                         "type":"object",
-                                         "properties": properties,
-                                         "required":list(properties)
-                                         }
-                                     }
-                                }
-                                ]
-                         }))
-print(response.status_code)
-result = response.json()
-message = result["choices"][0]["message"]
-
-#print("finish_reason:", result["choices"][0]["finish_reason"])
-
-if message.get("tool_calls"):
-    call = message["tool_calls"][0]
-    print("tool:", call["function"]["name"])
-    print("arguments:", call["function"]["arguments"])
-else:
-    print("answer:", message["content"])
-
-args = json.loads(call["function"]["arguments"])
-cd_result = requests.post("http://127.0.0.1:8000/api/v1/predict/", json=args).json()
-print(cd_result)
-
-messages = [
-    {"role":"user", "content":question},
-    message,
-    {"role":"tool", "tool_call_id": call['id'], "content":json.dumps(cd_result)},
+tools=[
+        {
+            "type":"function",
+            "function":{
+            "name":"predict_drag",
+            "description":"Predict Drag Coefficient of the body type and wheel type mentioned in the request",
+            "parameters":{
+                            "type":"object",
+                            "properties":properties,
+                            "required":list(properties)
+                         }
+                       }
+        }
 ]
 
-final = requests.post(url="https://openrouter.ai/api/v1/chat/completions",
-                      headers={"Authorization": f"Bearer {os.getenv('OPENROUTER_API_KEY')}",
+def ask_agent(message):
+    response = requests.post(url="https://openrouter.ai/api/v1/chat/completions",
+                            headers={"Authorization": f"Bearer {os.getenv('OPENROUTER_API_KEY')}",
                                "Content-Type": "application/json"},
+                             json={
+                                 "model":os.getenv("OPENROUTER_MODEL"),
+                                 "messages":message,
+                                 "reasoning":{"enabled":False},
+                                 "tools":tools,
+                             })
+    return response.json()
 
-                      json={
-                          "model":os.getenv("OPENROUTER_MODEL"),
-                          "messages":messages,
-                          "reasoning":{"enabled":False},
-                          "tools":[
-                              {
-                                  "type":"function",
-                                  "function":{
-                                      "name":"predict_drag",
-                                      "description":"Predict Drag Coefficient of the body type and wheel type mentioned in the request",
-                                      "parameters":{
-                                          "type":"object",
-                                          "properties":properties,
-                                          "required":list(properties)
-                                      }
-                                  }
-                              }
-                          ]
-                      }).json()
+def run_agent(question):
+    messages = [{"role":"user", "content":question}]
+    result = ask_agent(messages)
+    message = result["choices"][0]["message"]
 
-print(final["choices"][0]["message"]["content"])
+    if not message.get("tool_calls"):
+        return message["content"]
+
+    call = message["tool_calls"][0]
+    args = json.loads(call["function"]["arguments"])
+    cd_result = requests.post("http://127.0.0.1:8000/api/v1/predict/", json=args).json()
+
+    messages.append(message)
+    messages.append({"role":"tool", "tool_call_id":call["id"], "content":json.dumps(cd_result)})
+
+    final = ask_agent(messages)
+    return final["choices"][0]["message"]["content"]
+
+
+if __name__ == '__main__':
+    print(run_agent(input("Ask Foresight Aero: ")))
